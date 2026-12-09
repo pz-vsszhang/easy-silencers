@@ -1,0 +1,138 @@
+module EasySilencers
+{
+    item CanDiet
+    {
+        ItemType = base:weaponpart,
+        DisplayCategory = WeaponPart,
+        Icon = ES_CanSuppressor,
+        Weight = 0.15,
+        MaxRangeModifier = -2,
+        MountOn = Base.Pistol,
+        PartType = Canon,
+        WorldStaticModel = Base.PopCanDietWorld,
+    }
+
+    item CanOriginal
+    {
+        ItemType = base:weaponpart,
+        DisplayCategory = WeaponPart,
+        Icon = ES_CanSuppressor,
+        Weight = 0.15,
+        MaxRangeModifier = -2,
+        MountOn = Base.Pistol,
+        PartType = Canon,
+        WorldStaticModel = Base.PopCanRedWorld,
+    }
+
+    item CanMint
+    {
+        ItemType = base:weaponpart,
+        DisplayCategory = WeaponPart,
+        Icon = ES_CanSuppressor,
+        Weight = 0.15,
+        MaxRangeModifier = -2,
+        MountOn = Base.Pistol,
+        PartType = Canon,
+        WorldStaticModel = Base.PopCanFizzWorld,
+    }
+
+    item CanBeer
+    {
+        ItemType = base:weaponpart,
+        DisplayCategory = WeaponPart,
+        Icon = ES_CanSuppressor,
+        Weight = 0.15,
+        MaxRangeModifier = -2,
+        MountOn = Base.Pistol,
+        PartType = Canon,
+        WorldStaticModel = Base.BeerCanEmptyWorld,
+    }
+
+    craftRecipe ESCraftCanSuppressor
+    {
+        timedAction = Making,
+        time = 50,
+        Tags = InHandCraft,
+        category = Weaponry,
+        inputs
+        {
+            item 1 [Base.PopEmpty;Base.Pop2Empty;Base.Pop3Empty;Base.BeerCanEmpty] mode:destroy flags[IsEmpty;ItemCount] mappers[canType],
+            item 1 [Base.MetalPipe] mode:destroy,
+        }
+        outputs
+        {
+            item 1 mapper:canType,
+        }
+        itemMapper canType
+        {
+            EasySilencers.CanDiet = Base.PopEmpty,
+            EasySilencers.CanOriginal = Base.Pop2Empty,
+            EasySilencers.CanMint = Base.Pop3Empty,
+            EasySilencers.CanBeer = Base.BeerCanEmpty,
+        }
+    }
+
+    model CanDiet
+    {
+        mesh = WorldItems/EmptyPopCan,
+        texture = WorldItems/PopCanDiet,
+        scale = 0.011,
+        attachment muzzle
+        {
+            offset = 0.0 -0.05 0.0,
+            rotate = 90.0 0.0 0.0,
+        }
+    }
+
+    model CanOriginal
+    {
+        mesh = WorldItems/EmptyPopCan,
+        texture = WorldItems/PopCanRed,
+        scale = 0.011,
+        attachment muzzle
+        {
+            offset = 0.0 -0.05 0.0,
+            rotate = 90.0 0.0 0.0,
+        }
+    }
+
+    model CanMint
+    {
+        mesh = WorldItems/EmptyPopCan,
+        texture = WorldItems/PopCanFizz,
+        scale = 0.011,
+        attachment muzzle
+        {
+            offset = 0.0 -0.05 0.0,
+            rotate = 90.0 0.0 0.0,
+        }
+    }
+
+    model CanBeer
+    {
+        mesh = WorldItems/EmptyPopCan,
+        texture = BeerCan,
+        scale = 0.011,
+        attachment muzzle
+        {
+            offset = 0.0 -0.05 0.0,
+            rotate = 90.0 0.0 0.0,
+        }
+    }
+
+}
+
+module Base
+{
+    sound ESCommonPistol
+    {
+        category = Item,
+        maxInstancesPerEmitter = 4,
+        clip
+        {
+            file = media/sound/ES_Common_Pistol.ogg,
+            distanceMax = 10,
+            volume = 0.6,
+        }
+    }
+}
