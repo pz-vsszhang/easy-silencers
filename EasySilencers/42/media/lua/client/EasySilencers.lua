@@ -28,9 +28,23 @@ local function isSuppressor(item)
 end
 
 local function attached(weapon)
-    if weapon and weapon:getFullType() == "Base.Pistol" then
+    if weapon and instanceof(weapon, "HandWeapon") then
         local part = weapon:getWeaponPart(muzzleSlot)
         if isSuppressor(part) then return part end
+    end
+end
+
+local function repairLegacyName(weapon)
+    local name = weapon:getDisplayName()
+    local suffix = " (" .. getText("IGUI_ClothingName_Bloody") .. ")"
+    local start = name:find(suffix .. suffix, 1, true)
+    if not start then return end
+
+    -- Old versions could truncate the final suffix at the name length limit.
+    local tail = name:sub(start)
+    local repeated = string.rep(suffix, math.ceil(#tail / #suffix))
+    if tail == repeated:sub(1, #tail) then
+        weapon:setName(name:sub(1, start - 1))
     end
 end
 
@@ -67,6 +81,7 @@ end
 
 local function refreshEquipped(player, weapon)
     if weapon and weapon:getFullType() == "Base.Pistol" then
+        repairLegacyName(weapon)
         removeSpentSuppressor(player, weapon)
         updateSound(weapon)
     end
@@ -113,7 +128,16 @@ Events.OnPlayerAttackFinished.Add(removeSpentSuppressor)
 Events.OnEquipPrimary.Add(refreshEquipped)
 Events.OnGameStart.Add(function()
     local player = getPlayer()
-    if player then refreshEquipped(player, player:getPrimaryHandItem()) end
+    if not player then return end
+
+    -- Only the M9 was supported by the versions that could corrupt its name.
+    local pistols = player:getInventory():getAllEvalRecurse(function(item)
+        return item:getFullType() == "Base.Pistol"
+    end, ArrayList.new())
+    for index = 0, pistols:size() - 1 do
+        repairLegacyName(pistols:get(index))
+    end
+    refreshEquipped(player, player:getPrimaryHandItem())
 end)
 
 local function upgradeLabel(part)
@@ -153,13 +177,24 @@ end)
 
 local renderTooltip = ISToolTipInv.render
 function ISToolTipInv:render()
+    renderTooltip(self)
+    if ISContextMenu.instance and ISContextMenu.instance.visibleCheck then return end
+
     local item = self.item
     local part = isSuppressor(item) and item or attached(item)
-    if not part then return renderTooltip(self) end
+    if not part then return end
 
-    local name = item:getName()
-    item:setName(getText("Tooltip_ES_RemainingShots", name, tostring(remainingShots(part)), tostring(maxShots)))
-    local ok, reason = pcall(renderTooltip, self)
-    item:setName(name)
-    if not ok then error(reason) end
+    local text = getText("Tooltip_ES_RemainingShots", tostring(remainingShots(part)), tostring(maxShots))
+    local font, padding = UIFont.Small, 5
+    local textManager = getTextManager()
+    local width = math.max(self:getWidth(), textManager:MeasureStringX(font, text) + 2 * padding)
+    local height = textManager:getFontHeight(font) + 2 * padding
+    local x = math.min(0, getCore():getScreenWidth() - self:getAbsoluteX() - width)
+    local y = self:getHeight()
+    if self:getAbsoluteY() + y + height > getCore():getScreenHeight() then y = -height end
+
+    local background, border = self.backgroundColor, self.borderColor
+    self:drawRect(x, y, width, height, background.a, background.r, background.g, background.b)
+    self:drawRectBorder(x, y, width, height, border.a, border.r, border.g, border.b)
+    self:drawText(text, x + padding, y + padding, 1, 1, 1, 1, font)
 end

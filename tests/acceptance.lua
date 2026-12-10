@@ -9,6 +9,7 @@ local variants = {
     {"Base.BeerCanEmpty", "EasySilencers.CanBeer", "BeerCanEmptyWorld"},
 }
 local shotKey = "EasySilencersRemainingShots"
+local repairedName = "ES regression M9"
 local marker = "ESAcceptanceWorld.txt"
 local runner, resumeAttempted
 
@@ -160,6 +161,9 @@ local function testNew(player)
     assert(a:getModData()[shotKey] == 475)
     player:setPrimaryHandItem(secondM9)
     waitFrames(5)
+    secondM9:setBloodLevel(1)
+    secondM9:setName(repairedName .. string.rep(" (" .. getText("IGUI_ClothingName_Bloody") .. ")", 100))
+    assert(secondM9:getDisplayName() ~= repairedName, "legacy name was not seeded")
     local state = ModData.getOrCreate("ESAcceptance")
     state.attachedGun = secondM9:getID()
     state.unattachedPart = b:getID()
@@ -178,6 +182,8 @@ local function testReload(player)
     local attached = assert(weapon:getWeaponPart("Canon"), "no saved attachment")
     assert(attached:getFullType() == variants[2][2] and attached:getModData()[shotKey] == 475, "mounted variant/wear lost")
     assert(part:getFullType() == variants[3][2] and part:getModData()[shotKey] == 421, "loose variant/wear lost")
+    assert(weapon:getDisplayName() == repairedName, "legacy name was not repaired on load")
+    assert(weapon:isBloody(), "repair removed actual blood")
     player:setPrimaryHandItem(weapon)
     waitFrames(5)
     checkWeapon(player, weapon, 35, 13, "ESCommonPistol")
@@ -250,12 +256,35 @@ local function testReload(player)
     mountedTooltip.followMouse = false
     mountedTooltip:setX(480)
     mountedTooltip:setY(240)
+    local drawsRemainingShots
+    local drawText = mountedTooltip.drawText
+    function mountedTooltip:drawText(text, ...)
+        if text == getText("Tooltip_ES_RemainingShots", "475", "500") then drawsRemainingShots = true end
+        return drawText(self, text, ...)
+    end
     mountedTooltip:addToUIManager()
     mountedTooltip:setVisible(true)
     waitFrames(15)
+    assert(drawsRemainingShots, "mounted tooltip omitted remaining shots")
+    assert(weapon:getDisplayName() == repairedName, "tooltip changed the bloody weapon's name")
+    assert(attached:getModData()[shotKey] == 475, "tooltip changed durability")
     getCore():TakeFullScreenshot("ES-tooltip-mounted.png")
     waitFrames(5)
+
+    -- Simulate a future mount without changing the released compatibility list.
+    local otherPistol = instanceItem("Base.Pistol2")
+    local otherPart = instanceItem(attached:getFullType())
+    otherPart:getModData()[shotKey] = 475
+    otherPistol:setWeaponPart(otherPart)
+    assert(otherPistol:getWeaponPart("Canon") == otherPart, "test attachment was not set")
+    otherPistol:setBloodLevel(1)
+    local otherName = otherPistol:getDisplayName()
+    drawsRemainingShots = nil
+    mountedTooltip:setItem(otherPistol)
+    waitFrames(15)
+    assert(drawsRemainingShots and otherPistol:getDisplayName() == otherName, "another weapon did not get a read-only tooltip")
     mountedTooltip:removeFromUIManager()
+    log("BLOODY_NAME_AND_DURABILITY_TOOLTIP_PASS")
     log("MODEL_AND_TOOLTIP_SCREENSHOTS")
 end
 
