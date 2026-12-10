@@ -310,15 +310,36 @@ local function testReload(player)
     assert(part:getModData()[shotKey] == 421 and attached:getModData()[shotKey] == 475)
     log("A04_DROP_PICKUP_PASS")
 
-    local modelParts = weapon:getModelWeaponPart()
-    assert(modelParts and modelParts:size() >= 4, "muzzle model registrations missing")
-    for i, can in ipairs(dropped) do
-        mount(player, weapon, can)
-        player:faceLocation(player:getX() - 3, player:getY())
-        waitFrames(20)
-        getCore():TakeFullScreenshot("ES-mounted-verified-" .. i .. ".png")
-        unmount(player, weapon, can)
+    unmount(player, rifle, riflePart)
+    for _, gun in ipairs({weapon, rifle}) do
+        local modelParts = gun:getModelWeaponPart()
+        assert(modelParts and modelParts:size() >= 4, "muzzle model registrations missing")
+        for i, can in ipairs(dropped) do
+            local shots = can:getModData()[shotKey]
+            player:setPrimaryHandItem(gun)
+            mount(player, gun, can)
+            player:faceLocation(player:getX() - 3, player:getY())
+            waitFrames(20)
+            local imageName = "ES-" .. gun:getType() .. "-" .. i
+            getCore():TakeFullScreenshot(imageName .. "-held.png")
+
+            ISInventoryPaneContextMenu.dropItem(gun, player:getPlayerNum())
+            waitUntil(function() return gun:getWorldItem() ~= nil end, "mounted gun did not reach the floor")
+            assert(gun:getWeaponPart("Canon") == can, "dropping the gun removed its suppressor")
+            waitFrames(30)
+            getCore():TakeFullScreenshot(imageName .. "-ground.png")
+
+            ISTimedActionQueue.add(ISGrabItemAction:new(player, gun:getWorldItem(), 1))
+            waitUntil(function() return inv:contains(gun) end, "mounted gun pickup failed")
+            assert(gun:getWeaponPart("Canon") == can and can:getModData()[shotKey] == shots,
+                "gun drop/pickup changed the suppressor or its durability")
+            unmount(player, gun, can)
+        end
     end
+    mount(player, rifle, riflePart)
+    player:setPrimaryHandItem(weapon)
+    player:setSecondaryHandItem(nil)
+    log("M9_M16_ALL_VARIANTS_GROUND_SCREENSHOTS")
     local tooltip = ISToolTipInv:new(part)
     tooltip:initialise()
     tooltip.followMouse = false

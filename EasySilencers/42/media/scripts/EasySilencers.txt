@@ -72,15 +72,16 @@ module EasySilencers
         }
     }
 
+    /* Dropped guns use attachment scale, skipping the child model's scale. */
     model CanDiet
     {
         mesh = WorldItems/EmptyPopCan,
         texture = WorldItems/PopCanDiet,
-        scale = 0.011,
         attachment muzzle
         {
             offset = 0.0 -0.05 0.0,
             rotate = 90.0 0.0 0.0,
+            scale = 0.011,
         }
     }
 
@@ -88,11 +89,11 @@ module EasySilencers
     {
         mesh = WorldItems/EmptyPopCan,
         texture = WorldItems/PopCanRed,
-        scale = 0.011,
         attachment muzzle
         {
             offset = 0.0 -0.05 0.0,
             rotate = 90.0 0.0 0.0,
+            scale = 0.011,
         }
     }
 
@@ -100,11 +101,11 @@ module EasySilencers
     {
         mesh = WorldItems/EmptyPopCan,
         texture = WorldItems/PopCanFizz,
-        scale = 0.011,
         attachment muzzle
         {
             offset = 0.0 -0.05 0.0,
             rotate = 90.0 0.0 0.0,
+            scale = 0.011,
         }
     }
 
@@ -112,11 +113,11 @@ module EasySilencers
     {
         mesh = WorldItems/EmptyPopCan,
         texture = BeerCan,
-        scale = 0.011,
         attachment muzzle
         {
             offset = 0.0 -0.05 0.0,
             rotate = 90.0 0.0 0.0,
+            scale = 0.011,
         }
     }
 
