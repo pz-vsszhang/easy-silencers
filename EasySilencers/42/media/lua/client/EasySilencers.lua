@@ -11,6 +11,10 @@ local sound = "ESCommonPistol"
 local maxShots = 500
 local shotsKey = "EasySilencersRemainingShots"
 local soundKey = "EasySilencersOriginalSound"
+local supportedWeapons = {
+    ["Base.Pistol"] = true,
+    ["Base.AssaultRifle"] = true,
+}
 local variants = {
     ["EasySilencers.CanDiet"] = "ContextMenu_ES_CanDiet",
     ["EasySilencers.CanOriginal"] = "ContextMenu_ES_CanOriginal",
@@ -18,9 +22,11 @@ local variants = {
     ["EasySilencers.CanBeer"] = "ContextMenu_ES_CanBeer",
 }
 
-local pistol = getScriptManager():getItem("Base.Pistol")
-for itemType in pairs(variants) do
-    pistol:DoParam("ModelWeaponPart = " .. itemType .. " " .. itemType .. " muzzle muzzle")
+for weaponType in pairs(supportedWeapons) do
+    local scriptItem = getScriptManager():getItem(weaponType)
+    for itemType in pairs(variants) do
+        scriptItem:DoParam("ModelWeaponPart = " .. itemType .. " " .. itemType .. " muzzle muzzle")
+    end
 end
 
 local function isSuppressor(item)
@@ -80,11 +86,12 @@ local function removeSpentSuppressor(player, weapon)
 end
 
 local function refreshEquipped(player, weapon)
-    if weapon and weapon:getFullType() == "Base.Pistol" then
-        repairLegacyName(weapon)
-        removeSpentSuppressor(player, weapon)
-        updateSound(weapon)
-    end
+    local weaponType = weapon and weapon:getFullType()
+    if not supportedWeapons[weaponType] then return end
+
+    if weaponType == "Base.Pistol" then repairLegacyName(weapon) end
+    removeSpentSuppressor(player, weapon)
+    updateSound(weapon)
 end
 
 local upgradeComplete = ISUpgradeWeapon.complete
@@ -147,7 +154,7 @@ end
 
 Events.OnFillInventoryObjectContextMenu.Add(function(playerIndex, context, items)
     local weapon = ISInventoryPane.getActualItems(items)[1]
-    if not weapon or weapon:getFullType() ~= "Base.Pistol" or weapon:getWeaponPart(muzzleSlot) then return end
+    if not weapon or not supportedWeapons[weapon:getFullType()] or weapon:getWeaponPart(muzzleSlot) then return end
 
     local upgrade = context:getOptionFromName(getText("ContextMenu_Add_Weapon_Upgrade"))
     local menu = upgrade and context:getSubMenu(upgrade.subOption)

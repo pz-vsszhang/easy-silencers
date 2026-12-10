@@ -7,7 +7,7 @@ module EasySilencers
         Icon = ES_CanSuppressor,
         Weight = 0.15,
         MaxRangeModifier = -2,
-        MountOn = Base.Pistol,
+        MountOn = Base.Pistol;Base.AssaultRifle,
         PartType = Canon,
         WorldStaticModel = Base.PopCanDietWorld,
     }
@@ -19,7 +19,7 @@ module EasySilencers
         Icon = ES_CanSuppressor,
         Weight = 0.15,
         MaxRangeModifier = -2,
-        MountOn = Base.Pistol,
+        MountOn = Base.Pistol;Base.AssaultRifle,
         PartType = Canon,
         WorldStaticModel = Base.PopCanRedWorld,
     }
@@ -31,7 +31,7 @@ module EasySilencers
         Icon = ES_CanSuppressor,
         Weight = 0.15,
         MaxRangeModifier = -2,
-        MountOn = Base.Pistol,
+        MountOn = Base.Pistol;Base.AssaultRifle,
         PartType = Canon,
         WorldStaticModel = Base.PopCanFizzWorld,
     }
@@ -43,7 +43,7 @@ module EasySilencers
         Icon = ES_CanSuppressor,
         Weight = 0.15,
         MaxRangeModifier = -2,
-        MountOn = Base.Pistol,
+        MountOn = Base.Pistol;Base.AssaultRifle,
         PartType = Canon,
         WorldStaticModel = Base.BeerCanEmptyWorld,
     }

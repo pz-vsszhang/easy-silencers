@@ -68,6 +68,81 @@ local function unmount(player, weapon, part)
     waitFrames(5)
 end
 
+local function checkInstallMenu(weapon)
+    local context = ISInventoryPaneContextMenu.createMenu(0, true, {weapon}, 800, 350)
+    local upgrade = assert(context:getOptionFromName(getText("ContextMenu_Add_Weapon_Upgrade")), "no install menu")
+    local sub = assert(context:getSubMenu(upgrade.subOption), "no variants submenu")
+    local choices = {}
+    for _, option in ipairs(sub.options) do
+        if option.onSelect == ISInventoryPaneContextMenu.onUpgradeWeapon then
+            choices[option.param1:getFullType()] = option
+        end
+    end
+    for _, variant in ipairs(variants) do
+        assert(choices[variant[2]], "menu is missing " .. variant[2])
+    end
+    context:hideAndChildren()
+end
+
+local function testM16(player, rifle, parts)
+    checkInstallMenu(rifle)
+    player:setPrimaryHandItem(rifle)
+    player:setSecondaryHandItem(rifle)
+    player:faceLocation(player:getX() - 3, player:getY())
+    checkWeapon(player, rifle, 150, 30, "M16Shoot")
+    for i, part in ipairs(parts) do
+        mount(player, rifle, part)
+        checkWeapon(player, rifle, 52, 28, "ESCommonPistol")
+        waitFrames(15)
+        getCore():TakeFullScreenshot("ES-M16-mounted-" .. i .. ".png")
+        unmount(player, rifle, part)
+        checkWeapon(player, rifle, 150, 30, "M16Shoot")
+    end
+
+    local part = parts[4]
+    mount(player, rifle, part)
+    rifle:setJamGunChance(0)
+    rifle:setContainsClip(true)
+    rifle:setCurrentAmmoCount(2)
+    rifle:setRoundChambered(true)
+    player:setAuthorizeMeleeAction(true)
+    ISInventoryPaneContextMenu.onChangefiremode(player, rifle, "Single")
+    ISReloadWeaponAction.attackHook(player, 0, rifle)
+    waitUntil(function() return part:getModData()[shotKey] == 499 end, "M16 single shot did not decrement")
+    waitFrames(70)
+    assert(rifle:getCurrentAmmoCount() == 1 and rifle:isRoundChambered(), "M16 single shot ammo mismatch")
+
+    ISInventoryPaneContextMenu.onChangefiremode(player, rifle, "Auto")
+    waitUntil(function()
+        if part:getModData()[shotKey] == 497 then return true end
+        ISReloadWeaponAction.attackHook(player, 0, rifle)
+    end, "M16 automatic shots did not decrement twice")
+    waitFrames(70)
+    assert(rifle:getCurrentAmmoCount() == 0 and not rifle:isRoundChambered(), "M16 automatic ammo mismatch")
+    ISReloadWeaponAction.attackHook(player, 0, rifle)
+    waitFrames(70)
+    assert(part:getModData()[shotKey] == 497, "M16 dry fire changed durability")
+
+    local lastShotSuppressed
+    local function observeLastShot(_, weapon)
+        if weapon == rifle then
+            lastShotSuppressed = rifle:getWeaponPart("Canon") == part
+                and rifle:getSoundRadius() == 52 and rifle:getMaxRange() == 28
+                and rifle:getSwingSound() == "ESCommonPistol"
+        end
+    end
+    Events.OnWeaponSwingHitPoint.Add(observeLastShot)
+    part:getModData()[shotKey] = 1
+    rifle:setRoundChambered(true)
+    ISReloadWeaponAction.attackHook(player, 0, rifle)
+    waitUntil(function() return not rifle:getWeaponPart("Canon") end, "M16 last shot did not break the part")
+    Events.OnWeaponSwingHitPoint.Remove(observeLastShot)
+    assert(lastShotSuppressed and part:getModData()[shotKey] == 0, "M16 last shot did not stay suppressed")
+    assert(not player:getInventory():contains(part), "spent M16 part survived")
+    checkWeapon(player, rifle, 150, 30, "M16Shoot")
+    log("M16_MENU_MOUNTS_SINGLE_AUTO_DRY_FIRE_AND_BREAK_PASS")
+end
+
 local function testNew(player)
     player:setTimedActionInstantCheat(true)
     local inv = player:getInventory()
@@ -107,19 +182,11 @@ local function testNew(player)
         checkWeapon(player, weapon, 100, 15, originalSound)
         log("VARIANT " .. variant[1] .. " -> " .. part:getFullType() .. " -> " .. part:getWorldStaticModel())
     end
-    local context = ISInventoryPaneContextMenu.createMenu(0, true, {weapon}, 800, 350)
-    local upgrade = assert(context:getOptionFromName(getText("ContextMenu_Add_Weapon_Upgrade")), "no install menu")
-    local sub = assert(context:getSubMenu(upgrade.subOption), "no variants submenu")
-    local choices = {}
-    for _, option in ipairs(sub.options) do
-        if option.onSelect == ISInventoryPaneContextMenu.onUpgradeWeapon then
-            choices[option.param1:getFullType()] = option
-        end
-    end
-    for _, variant in ipairs(variants) do
-        assert(choices[variant[2]], "menu is missing " .. variant[2])
-    end
-    context:hideAndChildren()
+    checkInstallMenu(weapon)
+    local rifle = inv:AddItem("Base.AssaultRifle")
+    testM16(player, rifle, parts)
+    player:setPrimaryHandItem(weapon)
+    player:setSecondaryHandItem(nil)
     log("A01_A02_LOGIC_AND_MENU_PASS")
 
     local part = parts[1]
@@ -155,7 +222,9 @@ local function testNew(player)
     a:getModData()[shotKey], b:getModData()[shotKey] = 475, 421
     mount(player, weapon, a)
     unmount(player, weapon, a)
-    assert(a:getModData()[shotKey] == 475)
+    mount(player, rifle, a)
+    assert(a:getModData()[shotKey] == 475, "M9 to M16 transfer changed durability")
+    unmount(player, rifle, a)
     local secondM9 = inv:AddItem("Base.Pistol")
     mount(player, secondM9, a)
     assert(a:getModData()[shotKey] == 475)
@@ -164,8 +233,14 @@ local function testNew(player)
     secondM9:setBloodLevel(1)
     secondM9:setName(repairedName .. string.rep(" (" .. getText("IGUI_ClothingName_Bloody") .. ")", 100))
     assert(secondM9:getDisplayName() ~= repairedName, "legacy name was not seeded")
+    local riflePart = inv:AddItem(variants[4][2])
+    riflePart:getModData()[shotKey] = 475
+    mount(player, rifle, riflePart)
+    player:setPrimaryHandItem(rifle)
+    player:setSecondaryHandItem(rifle)
     local state = ModData.getOrCreate("ESAcceptance")
     state.attachedGun = secondM9:getID()
+    state.rifle = rifle:getID()
     state.unattachedPart = b:getID()
     save(true)
     local file = getFileWriter(marker, true, false)
@@ -178,6 +253,10 @@ local function testReload(player)
     local state = ModData.getOrCreate("ESAcceptance")
     local inv = player:getInventory()
     local weapon = assert(inv:getItemWithID(state.attachedGun), "no saved weapon")
+    local rifle = assert(inv:getItemWithID(state.rifle), "no saved M16")
+    local riflePart = assert(rifle:getWeaponPart("Canon"), "no saved M16 part")
+    assert(riflePart:getFullType() == variants[4][2] and riflePart:getModData()[shotKey] == 475, "M16 variant/wear lost")
+    checkWeapon(player, rifle, 52, 28, "ESCommonPistol")
     local part = assert(inv:getItemWithID(state.unattachedPart), "no saved unmounted part")
     local attached = assert(weapon:getWeaponPart("Canon"), "no saved attachment")
     assert(attached:getFullType() == variants[2][2] and attached:getModData()[shotKey] == 475, "mounted variant/wear lost")
@@ -185,6 +264,7 @@ local function testReload(player)
     assert(weapon:getDisplayName() == repairedName, "legacy name was not repaired on load")
     assert(weapon:isBloody(), "repair removed actual blood")
     player:setPrimaryHandItem(weapon)
+    player:setSecondaryHandItem(nil)
     waitFrames(5)
     checkWeapon(player, weapon, 35, 13, "ESCommonPistol")
     log("A04_RELOAD_PASS")
@@ -271,19 +351,18 @@ local function testReload(player)
     getCore():TakeFullScreenshot("ES-tooltip-mounted.png")
     waitFrames(5)
 
-    -- Simulate a future mount without changing the released compatibility list.
-    local otherPistol = instanceItem("Base.Pistol2")
-    local otherPart = instanceItem(attached:getFullType())
-    otherPart:getModData()[shotKey] = 475
-    otherPistol:setWeaponPart(otherPart)
-    assert(otherPistol:getWeaponPart("Canon") == otherPart, "test attachment was not set")
-    otherPistol:setBloodLevel(1)
-    local otherName = otherPistol:getDisplayName()
+    rifle:setBloodLevel(1)
+    local rifleName = rifle:getDisplayName()
     drawsRemainingShots = nil
-    mountedTooltip:setItem(otherPistol)
+    mountedTooltip:setItem(rifle)
     waitFrames(15)
-    assert(drawsRemainingShots and otherPistol:getDisplayName() == otherName, "another weapon did not get a read-only tooltip")
+    assert(drawsRemainingShots and rifle:getDisplayName() == rifleName, "M16 did not get a read-only tooltip")
+    getCore():TakeFullScreenshot("ES-M16-tooltip.png")
+    waitFrames(5)
     mountedTooltip:removeFromUIManager()
+    unmount(player, rifle, riflePart)
+    checkWeapon(player, rifle, 150, 30, "M16Shoot")
+    log("M16_RELOAD_TOOLTIP_AND_RESTORE_PASS")
     log("BLOODY_NAME_AND_DURABILITY_TOOLTIP_PASS")
     log("MODEL_AND_TOOLTIP_SCREENSHOTS")
 end
